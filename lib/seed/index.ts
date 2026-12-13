@@ -973,7 +973,7 @@ export function recomputePlaceStats(conn: DB, placeIds?: number[]) {
     xs.forEach((p, i) => {
       const awards: string[] = [];
       const pct = i / xs.length;
-      if (pct < 0.04 && p.rating >= 4.5) awards.push("best-of-the-best");
+      if (pct < 0.04 && p.rating >= 4.5) awards.push("top-rated");
       if (pct < 0.22 && p.rating >= 4.3) awards.push("community-pick");
       if (p.rating >= 4.5 && p.review_count > 0 && p.review_count < median) awards.push("hidden-gem");
       if ((recent.get(p.id) || 0) > 0.3 && p.rating >= 4.0) awards.push("trending");

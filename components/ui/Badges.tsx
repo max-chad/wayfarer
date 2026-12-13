@@ -2,7 +2,7 @@ import { Award, Flame, Gem, Sparkles, Trophy } from "lucide-react";
 import { priceSymbols } from "@/lib/utils";
 
 const AWARD_META: Record<string, { label: string; className: string; icon: typeof Award }> = {
-  "best-of-the-best": { label: "Best of the Best", className: "bg-ink text-bg", icon: Trophy },
+  "top-rated": { label: "Top Rated", className: "bg-ink text-bg", icon: Trophy },
   "community-pick": { label: "Community Pick", className: "bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-200", icon: Award },
   "hidden-gem": { label: "Hidden Gem", className: "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200", icon: Gem },
   trending: { label: "Trending", className: "bg-coral-100 text-coral-700 dark:bg-coral-700/30 dark:text-coral-200", icon: Flame },
@@ -21,7 +21,7 @@ export function AwardBadge({ award, compact = false }: { award: string; compact?
 }
 
 export function AwardList({ awards, max = 2, compact = false }: { awards: string[]; max?: number; compact?: boolean }) {
-  const order = ["best-of-the-best", "community-pick", "hidden-gem", "trending"];
+  const order = ["top-rated", "community-pick", "hidden-gem", "trending"];
   const sorted = [...awards].sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, max);
   if (!sorted.length) return null;
   return (
