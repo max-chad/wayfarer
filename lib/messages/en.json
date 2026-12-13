@@ -43,7 +43,7 @@
     },
     "trending": { "eyebrow": "Trending now", "title": "Destinations travelers love", "subtitle": "Ranked by review activity and ratings across Wayfarer.", "linkLabel": "All destinations" },
     "seasonal": { "eyebrow": "Planning for {month}?", "title": "Where to go in {month}", "subtitle": "Our climate model blends 3 years of weather data with local seasons." },
-    "choice": { "eyebrow": "Travelers' Choice {year}", "title": "The world's most-loved sights", "subtitle": "Top 20% of attractions by weighted traveler rating." },
+    "choice": { "eyebrow": "Community Picks {year}", "title": "The world's most-loved sights", "subtitle": "Top 20% of attractions by weighted traveler rating." },
     "vibes": { "title": "Explore by vibe", "subtitle": "What kind of trip are you in the mood for?" },
     "stays": { "title": "Stays guests rave about" },
     "eats": { "title": "Tables worth traveling for" },

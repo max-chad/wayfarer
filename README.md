@@ -1,5 +1,9 @@
 # Wayfarer — an AI travel advisor
 
+> **Учебный проект для вуза, сделан за вечер с ИИ, демо-данные.** Отели, рестораны, туры, пользователи, отзывы, подписчики и платежи — сгенерированные демо-данные; реальные только описания и фото достопримечательностей из Википедии и Wikimedia Commons. Это не действующий сервис.
+>
+> *A university coursework prototype built in one evening with AI. All businesses, users, reviews and payments are demo data.*
+
 Wayfarer is a full-stack, AI-native take on the travel review site. It reads thousands of reviews so you don't have to, plans geographically sensible itineraries, and answers questions through a travel concierge. That concierge only recommends places that exist in its database.
 
 - **32 destinations** in 29 countries, **896 places** (hotels, restaurants, attractions, experiences), **~18,000 reviews**, and a demo community of contributors
@@ -49,7 +53,7 @@ Restart `npm run dev`. The footer and `/about` show which AI engine is active. S
 ## Features
 
 ### Discover
-- **Home**: an AI hero search, trending destinations, a "Where to go next month" list ranked by climate, Travelers' Choice picks, hidden gems, community reviews, shared trip ideas and recently viewed places.
+- **Home**: an AI hero search, trending destinations, a "Where to go next month" list ranked by climate, community picks, hidden gems, community reviews, shared trip ideas and recently viewed places.
 - **Destination hubs**: a gallery, an AI travel brief, key facts (local time, currency, plugs, safety), a live 7-day forecast, a climate chart with the best months highlighted, an event calendar, a filterable map, a budget calculator with live currency conversion, flight time and CO₂ from your home city, neighbourhoods, dishes, insider tips, etiquette, and a phrasebook with text-to-speech.
 - **Listings** (hotels, restaurants, things to do, experiences): filters for price, rating, category, amenities and tags, a synced list and map, and Bayesian rankings that stop a few glowing reviews from gaming the list.
 - **Place pages**: a gallery with photo credits, awards, rankings, an **AI review summary** (pros and cons, aspect scores, who it's best for, quotes), rating and sub-rating breakdowns, and full-text-searchable reviews with filters for rating, trip type, season, language and photos. Also AI-answered **Q&A**, an estimated **seasonal price calendar** for hotels, nearby places and similar places.

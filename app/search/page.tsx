@@ -41,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   const dest = parsed?.destinationSlug ? getDestination(parsed.destinationSlug) : null;
 
   // special keyword shortcuts
-  const award = /travel?ers.?choice/i.test(q) ? "travelers-choice" : /hidden gems?/i.test(q) ? "hidden-gem" : undefined;
+  const award = /community.?picks?/i.test(q) ? "community-pick" : /hidden gems?/i.test(q) ? "hidden-gem" : undefined;
 
   const run = (opts: { withTags?: boolean; withKeywords?: boolean; withPrice?: boolean }) =>
     listPlaces({

@@ -25,7 +25,7 @@ export default async function HomePage() {
   const stats = siteStats();
   const nextMonth = ((new Date().getMonth() + 1) % 12) + 1;
   const seasonal = destinationsForMonth(nextMonth, 8);
-  const choice = topPlaces({ type: "attraction", award: "travelers-choice", limit: 8 });
+  const choice = topPlaces({ type: "attraction", award: "community-pick", limit: 8 });
   const gems = topPlaces({ award: "hidden-gem", limit: 4, minReviews: 3 });
   const stays = topPlaces({ type: "hotel", limit: 4 });
   const eats = topPlaces({ type: "restaurant", limit: 4 });
@@ -199,9 +199,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ───────────── TRAVELERS' CHOICE ───────────── */}
+      {/* ───────────── COMMUNITY PICKS ───────────── */}
       <section className="container-page mt-20">
-        <SectionHeader eyebrow={t("home.choice.eyebrow", { year: new Date().getFullYear() })} title={t("home.choice.title")} subtitle={t("home.choice.subtitle")} href="/search?q=travelers+choice" />
+        <SectionHeader eyebrow={t("home.choice.eyebrow", { year: new Date().getFullYear() })} title={t("home.choice.title")} subtitle={t("home.choice.subtitle")} href="/search?q=community+picks" />
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
           {choice.map((p) => (
             <PlaceCard key={p.id} place={p} />
