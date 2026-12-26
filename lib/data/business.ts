@@ -469,8 +469,11 @@ export function chargeSponsoredClick(token: string, visitor: string) {
 export function businessDirectoryStats() {
   return db()
     .prepare(
-      `SELECT COUNT(*) claimed, SUM(status = 'verified') verified, SUM(tier = 'insights') insights, SUM(tier = 'pro') pro,
-        (SELECT COUNT(*) FROM campaigns WHERE status = 'active') activeCampaigns FROM businesses`
+      `SELECT COUNT(*) claimed, COUNT(*) FILTER (WHERE status = 'verified') verified,
+        COUNT(*) FILTER (WHERE status = 'verified' AND tier = 'insights') insights,
+        COUNT(*) FILTER (WHERE status = 'verified' AND tier = 'pro') pro,
+        (SELECT COUNT(*) FROM campaigns WHERE status = 'active' AND starts_at <= date('now')
+          AND (ends_at IS NULL OR ends_at >= date('now'))) activeCampaigns FROM businesses`
     )
     .get() as { claimed: number; verified: number; insights: number; pro: number; activeCampaigns: number };
 }

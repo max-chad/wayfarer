@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type Database from "better-sqlite3";
+import { countBooking } from "../data/booking-writer";
 import { COMMISSION, HOTEL_PARTNERS, hotelCpcCents, PRODUCTS, type BusinessTier, type ProductId } from "../plans";
 import type { PlaceType } from "../types";
 import type { Rng } from "../utils";
@@ -263,7 +264,12 @@ export function seedBusinessModel(conn: DB, R: Rng) {
           const partner = R.weighted(HOTEL_PARTNERS.map((x) => x.key), [0.34, 0.28, 0.22, 0.16]);
           const cents = hotelCpcCents(p.price_level, partner);
           clickoutCents += cents;
-          if (i < 30) insClickout.run(p.id, partner, Math.round(p.price_usd * 2.6 * 100), cents, sqlTime(new Date(date.getTime() - R.int(0, 80000) * 1000)));
+          if (i < 30) {
+            const midnight = Math.floor(date.getTime() / DAY) * DAY;
+            const lastSecond = i === 0 ? Math.floor((now.getTime() - midnight) / 1000) : 86399;
+            const click = new Date(midnight + R.int(0, lastSecond) * 1000);
+            insClickout.run(p.id, partner, Math.round(p.price_usd * 2.6 * 100), cents, sqlTime(click));
+          }
         }
       } else if (p.type === "experience" || (p.type === "attraction" && p.price_usd > 0)) {
         const rate = p.type === "experience" ? 0.011 : 0.005;
@@ -298,6 +304,7 @@ export function seedBusinessModel(conn: DB, R: Rng) {
         .prepare("SELECT ti.id, ti.day, ti.start_time, ti.note, p.id AS place_id, p.type, p.name, p.price_usd FROM trip_items ti JOIN places p ON p.id = ti.place_id WHERE ti.trip_id = ? ORDER BY ti.day, ti.position")
         .all(paris.id) as { id: number; day: number; start_time: string | null; note: string; place_id: number; type: PlaceType; name: string; price_usd: number }[];
       const picks = [items.find((x) => x.type === "experience"), items.find((x) => x.type === "restaurant" && (x.start_time || "") >= "18:00")].filter(Boolean) as typeof items;
+      conn.prepare("INSERT INTO meta (key, value) VALUES ('demo_bookings_counted', '1')").run();
       picks.forEach((it, n) => {
         const date = isoDay(new Date(Date.parse(paris.start_date! + "T12:00:00Z") + (it.day - 1) * DAY));
         const kind = it.type === "restaurant" ? "table" : "experience";
@@ -305,7 +312,8 @@ export function seedBusinessModel(conn: DB, R: Rng) {
         const commission = kind === "table" ? COMMISSION.restaurantPerCoverCents * 2 : Math.round(total * COMMISSION.experienceRate);
         const ref = n === 0 ? "WF-DEMO42" : "WF-DEMO7K";
         const created = new Date(now.getTime() - (3 - n) * DAY);
-        insBooking.run(ref, demo.id, it.place_id, paris.id, kind, date, it.start_time || "19:00", total, commission, sqlTime(created));
+        const booking = insBooking.run(ref, demo.id, it.place_id, paris.id, kind, date, it.start_time || "19:00", total, commission, sqlTime(created));
+        countBooking(conn, booking.lastInsertRowid);
         conn.prepare("UPDATE trip_items SET note = ? WHERE id = ?").run(`Booked ✓ · ${ref} · 2 people${it.note ? ` — ${it.note}` : ""}`, it.id);
         insNote.run(demo.id, "booking", `${kind === "table" ? "Table reserved" : "Booking confirmed"}: ${it.name}`, `${date} at ${it.start_time || "19:00"} · 2 people · ref ${ref}`, `/bookings/${ref}`, 1, sqlTime(created));
       });

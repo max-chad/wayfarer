@@ -1,3 +1,5 @@
+import type { revenueByDay } from "@/lib/data/revenue";
+import { STREAM_LABELS, type RevenueStream } from "@/lib/plans";
 import { cn, formatDate } from "@/lib/utils";
 
 /** Lightweight bar chart (server-rendered, no JS). Optional second series is drawn as an inner bar. */
@@ -42,29 +44,62 @@ export function DayAxis({ days }: { days: string[] }) {
   );
 }
 
-/** Stacked daily bars for several series (used by the revenue dashboard). */
-export function StackedBars({ days, series, height = 180 }: { days: { day: string; values: Record<string, number> }[]; series: { key: string; color: string; label: string }[]; height?: number }) {
-  const totals = days.map((d) => series.reduce((s, x) => s + (d.values[x.key] || 0), 0));
-  const max = Math.max(1, ...totals);
+/** The table makes the same daily amounts available without hover or color. */
+export function StackedBars({ days, streams }: { days: ReturnType<typeof revenueByDay>; streams: RevenueStream[] }) {
+  const max = Math.max(0, ...days.map((d) => d.total));
+  const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const rows = days.map((d) => ({
+    day: d.day,
+    total: d.views === null && !Object.keys(d.streams).length ? "No data" : usd.format(d.total / 100),
+    cells: streams.map((key) => {
+      const cents = d.streams[key] ?? 0;
+      const missing = d.streams[key] === undefined && (key === "affiliate" || key === "commission");
+      return { key, cents, amount: missing ? "No data" : usd.format(cents / 100) };
+    }),
+  }));
   return (
-    <div>
-      <div className="flex items-end gap-[2px]" style={{ height }} role="img" aria-label="Stacked chart">
-        {days.map((d, i) => (
-          <div
-            key={d.day}
-            className="flex h-full flex-1 flex-col-reverse"
-            title={`${d.day}: ${series.map((s) => `${s.label} $${((d.values[s.key] || 0) / 100).toFixed(0)}`).join(" · ")}`}
-          >
-            {series.map((s) => {
-              const v = d.values[s.key] || 0;
-              return v ? <div key={s.key} style={{ height: `${(v / max) * 100}%`, background: s.color }} className="w-full first:rounded-b-none last:rounded-t-[3px]" /> : null;
-            })}
-            <span className="sr-only">{totals[i]}</span>
-          </div>
-        ))}
-      </div>
-      <DayAxis days={days.map((d) => d.day)} />
-    </div>
+    <>
+      {!max ? <p className="text-sm text-muted">No revenue recorded in this period.</p> : <div aria-hidden="true">
+        <div className="flex h-[180px] items-end gap-px sm:gap-0.5">
+          {rows.map((d) => (
+            <div
+              key={d.day}
+              className="flex h-full flex-1 flex-col-reverse"
+              title={`${d.day} · ${d.total}\n${d.cells.map((c) => `${STREAM_LABELS[c.key].label} ${c.amount}`).join("\n")}`}
+            >
+              {d.cells.map(({ key, cents }) => cents > 0 && (
+                <div key={key} style={{ height: `${(cents / max) * 100}%`, background: STREAM_LABELS[key].color }} className="w-full last:rounded-t-[3px]" />
+              ))}
+            </div>
+          ))}
+        </div>
+        <DayAxis days={days.map((d) => d.day)} />
+      </div>}
+      <details className="mt-4 border-t border-line pt-3">
+        <summary className="cursor-pointer text-sm font-semibold">Daily amounts in USD</summary>
+        <div className="mt-2 max-h-80 overflow-auto" role="region" aria-label="Daily revenue table" tabIndex={0}>
+          <table className="w-full min-w-[820px] text-right text-xs tabular-nums">
+            <caption className="sr-only">Recorded revenue by day and stream in USD</caption>
+            <thead className="sticky top-0 bg-surface text-muted">
+              <tr>
+                <th scope="col" className="p-2 text-left">Date (UTC)</th>
+                {streams.map((k) => <th key={k} scope="col" className="p-2">{STREAM_LABELS[k].label}</th>)}
+                <th scope="col" className="p-2">Recorded total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={d.day} className="border-t border-line">
+                  <th scope="row" className="whitespace-nowrap p-2 text-left font-medium">{d.day}</th>
+                  {d.cells.map((c) => <td key={c.key} className="p-2">{c.amount}</td>)}
+                  <td className="p-2 font-semibold">{d.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
   );
 }
 
