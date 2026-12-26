@@ -83,19 +83,26 @@ CREATE VIRTUAL TABLE places_fts USING fts5(
 
 export function seedDatabase(conn: DB, opts: SeedOptions = {}) {
   const log = opts.log ?? (() => {});
-  const sources = loadSources();
-  if (!sources.length) {
-    log("[seed] no destination sources found — skipping seed");
-    return;
-  }
-  const media = loadMedia();
-  const bank = loadReviewBank();
   const t0 = Date.now();
 
   const tx = conn.transaction(() => {
     const seeded = conn.prepare("SELECT value FROM meta WHERE key='seeded_version'").get() as { value: string } | undefined;
     if (seeded?.value === SEED_VERSION && !opts.force) return false;
-    conn.exec(WIPE);
+    if (!opts.force) {
+      // FTS creates non-empty shadow tables even in a fresh database.
+      const tables = conn.prepare("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name NOT GLOB 'sqlite_*'").all() as { name: string }[];
+      if (seeded || tables.some(({ name }) => conn.prepare(`SELECT 1 FROM "${name.replaceAll('"', '""')}" LIMIT 1`).get())) {
+        throw new Error("Existing Wayfarer data needs a migration. Back it up or choose a new DATABASE_PATH for the demo.");
+      }
+    }
+    const sources = loadSources();
+    if (!sources.length) {
+      log("[seed] no destination sources found — skipping seed");
+      return false;
+    }
+    const media = loadMedia();
+    const bank = loadReviewBank();
+    if (opts.force) conn.exec(WIPE);
     const R = rng("wayfarer-seed-2026");
     const users = seedUsers(conn, R);
     const places = seedPlaces(conn, sources, media, R);

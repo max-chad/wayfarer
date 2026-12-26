@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   if ("tripId" in d) {
     const auth = await requireUser();
     if ("error" in auth) return auth.error;
-    const trip = getTrip(d.tripId);
+    const trip = getTrip(d.tripId, auth.user.id);
     if (!trip || !canEditTrip(trip, auth.user.id)) return fail("Trip not found", 404);
     if (!trip.destinationId) return fail("This trip has no destination yet");
     const dest = getDestinationById(trip.destinationId)!;

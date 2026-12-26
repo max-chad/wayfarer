@@ -17,15 +17,11 @@ import { notify } from "./notifications";
 
 const isProd = process.env.NODE_ENV === "production";
 
-/**
- * Billing runs in demo mode: checkout creates a subscription and an invoice without charging a
- * card. In production the same functions are driven by payment-provider webhooks.
- * Production defaults to live unless PAYMENTS_MODE explicitly says otherwise.
- */
-export const PAYMENTS_MODE = process.env.PAYMENTS_MODE ? (process.env.PAYMENTS_MODE === "live" ? "live" : "demo") : isProd ? "live" : "demo";
+/** Only explicitly recognized settings can opt into simulations. Live checkout is unavailable. */
+export const PAYMENTS_MODE = (process.env.PAYMENTS_MODE ?? (isProd ? "live" : "demo")) === "demo" ? "demo" : "live";
 
-/** Demo conveniences (e.g. showing listing verification codes on screen). Production implies off unless DEMO_MODE=true. */
-export const DEMO_MODE = process.env.DEMO_MODE ? process.env.DEMO_MODE !== "false" : !isProd;
+/** Shared demo sign-in and on-screen verification codes. */
+export const DEMO_MODE = (process.env.DEMO_MODE ?? (isProd ? "false" : "true")) === "true";
 
 export interface Subscription {
   id: number;

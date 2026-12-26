@@ -1,4 +1,5 @@
 // AI feature layer: each feature has a Claude implementation (structured outputs) and a local fallback.
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { allDestinationNames } from "../data/destinations";
 import { cacheGet, cacheSet } from "../data/misc";
@@ -25,11 +26,14 @@ const SummarySchema = z.object({
 });
 
 export async function getReviewSummary(place: Pick<Place, "id" | "name" | "type" | "rating" | "reviewCount" | "category" | "destinationName">) {
-  const key = `summary:v2:${place.id}:${place.reviewCount}`;
-  const cached = cacheGet<ReviewSummary>(key);
-  if (cached) return cached.value;
   const reviews = reviewsForAnalysis(place.id);
   if (!reviews.length) return null;
+  // Two equally sized sets of reviews can contain different published text.
+  const cacheKey = (rows: typeof reviews) =>
+    `summary:v3:${place.id}:${place.reviewCount}:${createHash("sha256").update(JSON.stringify(rows)).digest("hex")}`;
+  const key = cacheKey(reviews);
+  const cached = cacheGet<ReviewSummary>(key);
+  if (cached) return cached.value;
   const local = summarizeReviewsLocal(place, reviews);
 
   const { result } = await withAi<ReviewSummary>(
@@ -64,6 +68,8 @@ export async function getReviewSummary(place: Pick<Place, "id" | "name" | "type"
     },
     () => local
   );
+  // Moderation may have changed while the provider was working.
+  if (key !== cacheKey(reviewsForAnalysis(place.id))) return null;
   cacheSet(key, result, result.provider);
   return result;
 }

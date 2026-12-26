@@ -7,7 +7,7 @@ import { useState } from "react";
 import { LogoMark } from "@/components/layout/Logo";
 import { useApp } from "@/components/providers/AppProviders";
 
-export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: string }) {
+export function AuthForm({ mode, next, demoEnabled = false }: { mode: "login" | "signup"; next: string; demoEnabled?: boolean }) {
   const router = useRouter();
   const { t } = useApp();
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: strin
         <h1 className="mt-5 font-display text-3xl font-semibold">{mode === "login" ? t("auth.welcome") : t("auth.create")}</h1>
         <p className="mt-1 text-muted">{mode === "login" ? t("auth.welcomeSub") : t("auth.createSub")}</p>
 
-        {mode === "login" && (
+        {mode === "login" && demoEnabled && (
           <button
             type="button"
             onClick={() => submit({ identifier: "demo@wayfarer.travel", password: "wayfarer-demo" }, "/api/auth/login")}

@@ -365,7 +365,7 @@ export function createBooking(
   const conn = db();
   let tripId: number | null = null;
   if (input.tripId) {
-    const trip = getTrip(input.tripId);
+    const trip = getTrip(input.tripId, userId);
     const destId = (conn.prepare("SELECT destination_id FROM places WHERE id = ?").get(input.placeId) as { destination_id: number }).destination_id;
     if (!trip || trip.userId !== userId) throw new BookingError("Trip not found");
     if (trip.destinationId !== destId) throw new BookingError("That trip is for a different destination");
@@ -396,7 +396,7 @@ export function createBooking(
   );
 
   if (tripId) {
-    const trip = getTrip(tripId)!;
+    const trip = getTrip(tripId, userId)!;
     let day = 1;
     if (trip.startDate) {
       const diff = Math.round((Date.parse(input.date) - Date.parse(trip.startDate)) / 86400000) + 1;

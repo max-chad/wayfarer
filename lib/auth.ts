@@ -32,7 +32,7 @@ export async function createSession(userId: number) {
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.COOKIE_SECURE === "true",
+    secure: process.env.NODE_ENV === "production" ? process.env.COOKIE_SECURE !== "false" : process.env.COOKIE_SECURE === "true",
     path: "/",
     maxAge: SESSION_DAYS * 86400,
   });

@@ -40,6 +40,10 @@ npm run dev
 
 Open the URL that Next.js prints (normally http://localhost:3000). The SQLite database seeds itself on first run, which takes about 5 seconds.
 
+Use fictional details in the shared demo. Everyone who signs in to that account can see its saved data. For an isolated demo, set `AI_PROVIDER=local` and use a new `DATABASE_PATH`.
+
+**Keep existing data safe.** Startup and `npm run db:seed` initialize an empty database or reuse a matching seed. If the seed version differs or the database contains unrecognized records, startup stops. Back up the database and migrate it before reuse. You can point the app to a fresh demo database in the meantime. Only `npm run db:reset` deliberately erases records.
+
 **Demo account:** click **"Explore with the demo account"** on the sign-in page, or sign in with `demo@wayfarer.travel` / `wayfarer-demo`. The demo account comes with pre-built trips and saved places. It has no admin access. For the moderation and revenue dashboards, use a separate private account with the `admin` role on your local installation.
 
 ### Turn on Claude (optional)
@@ -58,10 +62,10 @@ Restart `npm run dev`. The footer and `/about` show which AI engine is active. S
 | `AI_PROVIDER` | `auto` | `auto` (Claude if a key is set), `claude`, or `local` |
 | `DATABASE_PATH` | `./data/wayfarer.db` | SQLite file location |
 | `SITE_URL` | `http://localhost:3000` | Absolute URLs in `sitemap.xml` / `robots.txt` |
-| `COOKIE_SECURE` | `false` | Set `true` when serving over HTTPS (also enables HSTS) |
+| `COOKIE_SECURE` | `true` in production, `false` in development | Production session cookies require HTTPS by default. Explicit `true` also enables HSTS in production. Reserve `false` for local HTTP. |
 | `APP_SECRET` | auto-generated | HMAC secret for signed partner click-out links |
-| `PAYMENTS_MODE` | `demo` (`live` when `NODE_ENV=production`) | `demo` activates plans without payment; `live` disables demo checkout |
-| `DEMO_MODE` | `true` (`false` when `NODE_ENV=production`) | Shows listing verification codes on screen; set `true` to re-enable in production |
+| `PAYMENTS_MODE` | `demo` in development, `live` in production | Only `demo` activates plans without payment. `live` and unrecognized values disable checkout. |
+| `DEMO_MODE` | `true` in development, `false` in production | Enables shared demo sign-in and on-screen verification codes. Explicit values other than `true` disable both, including access with existing demo sessions or API keys. |
 | `AI_COST_INPUT_PER_MTOK` / `AI_COST_OUTPUT_PER_MTOK` | `4` / `20` | Token prices for the AI-cost estimate on the revenue dashboard |
 
 ---
@@ -89,6 +93,8 @@ Restart `npm run dev`. The footer and `/about` show which AI engine is active. S
 - Accounts with scrypt-hashed passwords and hashed session tokens, profiles with a **travel map**, contributor **levels, points and badges**, and a leaderboard.
 - **Write a review**: star and sub-ratings, photo upload (compressed in the browser, checked by magic bytes on the server), and an **AI writing assistant** that drafts from rough notes, polishes text, suggests titles and gives live quality coaching, including a warning when the star rating doesn't match the tone.
 - **Review authenticity model**: every review gets a 0–100 trust score. Low-trust reviews are held for moderation and excluded from ratings.
+- **Review privacy**. Held reviews are visible to their authors and moderators. Public profiles, translations and owner replies require publication. Draft photos belong to the uploader and become public when attached to a published review. Removing the review closes that public access unless another published review by the same author still uses the photo.
+- **Trip privacy**. Shared itineraries, copies and calendar exports hide generated booking references from other travelers. A password change signs out other sessions. The shared demo password is fixed.
 - **Admin dashboard**: site stats, reviews per month, AI usage by feature and engine, and a moderation queue for approving or removing reviews.
 - Helpful votes, reports, owner responses, translations of foreign-language reviews, saved places, and wishlist maps.
 
@@ -186,14 +192,17 @@ The test script runs against a temporary copy of the database.
 
 ---
 
-## Deployment
+## Local Docker demo
+
+The following example binds the coursework demo to this machine. It uses local AI, a shared demo account and simulated checkout.
 
 ```bash
 docker build -t wayfarer .
-docker run -p 3000:3000 -v wayfarer-data:/data -e COOKIE_SECURE=true -e APP_SECRET=change-me-please wayfarer
+docker run -p 127.0.0.1:3000:3000 -v wayfarer-demo:/data -e AI_PROVIDER=local -e COOKIE_SECURE=false -e DEMO_MODE=true -e PAYMENTS_MODE=demo wayfarer
 ```
 
 - The image runs `next start`. The database lives on the `/data` volume and seeds itself on first boot.
+- Keep demos isolated from real data. Public hosting requires HTTPS, `COOKIE_SECURE=true`, `DEMO_MODE=false`, and `PAYMENTS_MODE=live`. Live payment and verification delivery remain unimplemented.
 - `GET /api/health` is the liveness/readiness probe, and the image's `HEALTHCHECK` uses it.
 - Production responses send a Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a Permissions-Policy. HSTS is added when `COOKIE_SECURE=true`.
 - Anonymous AI quotas use the client IP from `X-Forwarded-For`, so run behind a proxy that overwrites that header.
@@ -207,10 +216,10 @@ docker run -p 3000:3000 -v wayfarer-data:/data -e COOKIE_SECURE=true -e APP_SECR
 |---|---|
 | `npm run dev` | Development server (webpack) |
 | `npm run build` / `npm start` | Production build / server |
-| `npm test` | Serial domain, locale, analytics, seeded-data and server-rendering checks using in-memory SQLite |
+| `npm test` | Serial domain, locale, privacy, analytics, seeded-data and server-rendering checks using in-memory SQLite |
 | `npm run lint` / `npm run typecheck` | Both run `tsc --noEmit` |
 | `npm run demo:report` | Rebuilds `weekends.md`, `demo-report.svg` and `demo-report.json` in `data/generated` |
-| `npm run db:seed` | Seeds the database if it's empty or outdated |
+| `npm run db:seed` | Seeds an empty database. Preserves existing data and stops on a version mismatch. |
 | `npm run db:reset` | Wipes the database and seeds it again |
 | `npm run data:fetch` | Re-fetches Wikipedia, Commons and climate data into `data/generated/media.json` (cached and incremental) |
 

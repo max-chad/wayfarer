@@ -174,7 +174,7 @@ export function respondToReview(businessId: number, reviewId: number, text: stri
   const conn = db();
   const b = getBusiness(businessId);
   if (!b || b.status !== "verified") throw new BusinessError("Verify your listing to reply to reviews");
-  const r = conn.prepare("SELECT id, user_id, place_id, title FROM reviews WHERE id = ?").get(reviewId) as { id: number; user_id: number; place_id: number; title: string } | undefined;
+  const r = conn.prepare("SELECT id, user_id, place_id, title FROM reviews WHERE id = ? AND status = 'published'").get(reviewId) as { id: number; user_id: number; place_id: number; title: string } | undefined;
   if (!r || r.place_id !== b.placeId) throw new BusinessError("Review not found for this listing");
   const clean = text.trim().slice(0, 2000);
   conn.prepare("UPDATE reviews SET owner_response = ? WHERE id = ?").run(clean || null, reviewId);

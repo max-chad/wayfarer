@@ -10,7 +10,9 @@ import { AVATAR_COLORS, cn, VIBE_EMOJI, VIBES } from "@/lib/utils";
 export function AccountForm({
   user,
   cities,
+  sharedDemo,
 }: {
+  sharedDemo: boolean;
   user: { displayName: string; bio: string; homeCity: string; interests: string[]; avatarColor: string; email: string | null; username: string };
   cities: string[];
 }) {
@@ -53,13 +55,14 @@ export function AccountForm({
     const r = await fetch("/api/account/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pw) });
     const j = await r.json();
     if (r.ok) {
-      toast("Password updated");
+      toast("Password updated. Other sessions have been signed out.");
       setPw({ current: "", next: "" });
     } else toast(j.error, "error");
   };
 
   return (
     <div className="mt-8 space-y-8">
+      {sharedDemo && <p className="card p-5">This account is shared. Use fictional details only. Sign up for your own account to try password changes and account deletion.</p>}
       <section className="card space-y-5 p-6">
         <div className="flex items-center gap-4">
           <Avatar name={form.displayName} color={form.avatarColor} size={64} />
@@ -122,7 +125,7 @@ export function AccountForm({
         </div>
       </section>
 
-      <section className="card space-y-4 p-6">
+      {!sharedDemo && <section className="card space-y-4 p-6">
         <h2 className="font-display text-xl font-semibold">Change password</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <input type="password" placeholder="Current password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} className="input" autoComplete="current-password" />
@@ -131,7 +134,7 @@ export function AccountForm({
         <button onClick={changePw} disabled={!pw.current || pw.next.length < 8} className="btn btn-dark">
           Update password
         </button>
-      </section>
+      </section>}
 
       <section className="card space-y-4 p-6">
         <h2 className="font-display text-xl font-semibold">Your data</h2>
@@ -143,7 +146,7 @@ export function AccountForm({
           <a href="/api/account/export" download className="btn btn-outline">
             <Download className="size-4" /> Download my data
           </a>
-          {!del.open && (
+          {!sharedDemo && !del.open && (
             <button onClick={() => setDel((d) => ({ ...d, open: true }))} className="btn btn-ghost text-coral-600">
               <Trash2 className="size-4" /> Delete account
             </button>
