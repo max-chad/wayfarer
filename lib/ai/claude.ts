@@ -40,16 +40,19 @@ export class AiRefusalError extends Error {}
 
 /** Records a Claude failure; auth/permission problems trip a 10-minute circuit breaker. */
 export function noteClaudeError(feature: string, err: unknown, started: number) {
-  let msg = err instanceof Error ? err.message : String(err);
+  // Provider errors can contain request or response data. Keep diagnostics categorical.
+  let msg = "Provider request failed";
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
     disabledUntil = Date.now() + 10 * 60_000;
-    msg = `Authentication failed — falling back to the local engine for 10 minutes (${msg})`;
+    msg = "Authentication failed — falling back to the local engine for 10 minutes";
   } else if (err instanceof Anthropic.RateLimitError) {
-    msg = `Rate limited (${msg})`;
+    msg = "Rate limited";
   } else if (err instanceof Anthropic.APIConnectionError) {
-    msg = `Connection error (${msg})`;
-  } else if (err instanceof Anthropic.APIError) {
-    msg = `API error ${err.status} (${msg})`;
+    msg = "Connection error";
+  } else if (err instanceof Anthropic.APIError && typeof err.status === "number") {
+    msg = `API error ${err.status}`;
+  } else if (err instanceof AiRefusalError) {
+    msg = "Request declined";
   }
   lastError = `${feature}: ${msg}`;
   console.warn(`[ai:${feature}] ${msg}`);

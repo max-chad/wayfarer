@@ -59,8 +59,8 @@ export async function POST(req: Request) {
         send({ type: "status", step: 5, text: "Estimating costs and adding local tips" });
         const ids = [...itinerary.days.flatMap((d) => d.stops.map((s) => s.placeId)), itinerary.hotelPlaceId].filter((x): x is number => !!x);
         send({ type: "result", itinerary, places: getPlacesByIds(ids), weather, destination: { slug: dest.slug, name: dest.name, lat: dest.lat, lng: dest.lng, currency: dest.info.currency } });
-      } catch (e) {
-        send({ type: "error", message: (e as Error).message });
+      } catch {
+        send({ type: "error", message: "Could not finish the itinerary. Please try again." });
       } finally {
         controller.close();
       }

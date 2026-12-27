@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test, { type TestContext } from "node:test";
+import { z } from "zod";
 
 process.env.DATABASE_PATH = ":memory:";
 process.env.AI_PROVIDER = "local";
@@ -7,9 +9,12 @@ process.env.DEMO_MODE = "invalid";
 process.env.PAYMENTS_MODE = "invalid";
 
 const { openDatabase } = await import("../lib/db");
+const { parseJson } = await import("../lib/api");
+const { aiStatus, noteClaudeError } = await import("../lib/ai/claude");
+const { GET: health } = await import("../app/api/health/route");
 const { DEMO_EMAIL, seedDatabase, SEED_VERSION } = await import("../lib/seed");
 const { getUserForLogin, getUserById } = await import("../lib/data/users");
-const { authenticateApiRequest, createApiKey } = await import("../lib/data/apikeys");
+const { ApiKeyLimitError, authenticateApiRequest, createApiKey } = await import("../lib/data/apikeys");
 const { DEMO_MODE, PAYMENTS_MODE } = await import("../lib/data/billing");
 const { changePassword } = await import("../lib/data/account");
 const { hashPassword, randomToken, verifyPassword } = await import("../lib/password");
@@ -35,6 +40,45 @@ function fixture(t: TestContext) {
   `);
   return conn;
 }
+
+test("the JSON parser accepts parameters only on the JSON media type", async () => {
+  const body = z.object({ id: z.number() });
+  const parse = (type: string) => parseJson(new Request("https://example.invalid", {
+    method: "POST", headers: { "content-type": type }, body: JSON.stringify({ id: 1 }),
+  }), body);
+  assert.deepEqual(await parse("Application/JSON; charset=utf-8"), { data: { id: 1 } });
+  for (const type of ["application/json-seq", "text/plain; example=application/json"]) {
+    const result = await parse(type);
+    assert.ok("error" in result);
+    assert.equal(result.error.status, 415);
+  }
+});
+
+test("AI diagnostics and failed health checks omit private error text", async (t) => {
+  const conn = fixture(t);
+  const warnings = t.mock.method(console, "warn", () => {});
+  const marker = "private fixture detail";
+  noteClaudeError("planner", new Error(marker), Date.now());
+  assert.doesNotMatch(aiStatus().lastError!, /private fixture/);
+  // Match the SDK class loaded by tsx for the CommonJS application module.
+  const { RateLimitError } = createRequire(import.meta.url)("@anthropic-ai/sdk") as typeof import("@anthropic-ai/sdk");
+  noteClaudeError("planner", new RateLimitError(429, {}, marker, new Headers()), Date.now());
+  assert.match(aiStatus().lastError!, /Rate limited/);
+  assert.doesNotMatch(aiStatus().lastError!, /private fixture/);
+  assert.doesNotMatch(JSON.stringify(warnings.mock.calls.map((call) => call.arguments)), /private fixture/);
+  t.mock.method(conn, "prepare", () => { throw new Error(marker); });
+  const response = await health();
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /private fixture/);
+});
+
+test("the public key-limit message stays separate from storage errors", (t) => {
+  const conn = fixture(t);
+  for (let i = 0; i < 5; i++) createApiKey(1, "Fixture");
+  assert.throws(() => createApiKey(1, "Extra"), ApiKeyLimitError);
+  t.mock.method(conn, "prepare", () => { throw new Error("storage"); });
+  assert.throws(() => createApiKey(1, "Extra"), (error) => !(error instanceof ApiKeyLimitError));
+});
 
 test("startup refuses to reseed populated or incompatible databases", (t) => {
   const conn = fixture(t);

@@ -49,8 +49,8 @@ export async function POST(req: Request) {
           send(ev);
           if (req.signal.aborted) break;
         }
-      } catch (e) {
-        send({ type: "error", message: `Sorry, something went wrong (${(e as Error).message}).` });
+      } catch {
+        send({ type: "error", message: "The concierge is unavailable. Please try again." });
         send({ type: "done", provider: "local" });
       } finally {
         controller.close();
