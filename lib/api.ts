@@ -14,7 +14,8 @@ export function fail(message: string, status = 400, extra?: Record<string, unkno
 
 export async function parseJson<T extends z.ZodType>(req: Request, schema: T): Promise<{ data: z.infer<T> } | { error: Response }> {
   // Defence in depth against CSRF: HTML forms can't send application/json cross-site without a CORS preflight.
-  if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+  const mediaType = req.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") {
     return { error: fail("Expected a JSON request body", 415) };
   }
   let body: unknown;

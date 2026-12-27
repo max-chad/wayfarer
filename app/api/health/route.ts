@@ -12,7 +12,7 @@ export async function GET() {
       { status: "ok", db: { ok: true, seedVersion: row?.value ?? null, ms: Date.now() - started }, ai: aiStatus().provider, time: new Date().toISOString() },
       { headers: { "cache-control": "no-store" } }
     );
-  } catch (e) {
-    return Response.json({ status: "error", error: (e as Error).message }, { status: 503, headers: { "cache-control": "no-store" } });
+  } catch {
+    return Response.json({ status: "error", error: "Service unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
   }
 }

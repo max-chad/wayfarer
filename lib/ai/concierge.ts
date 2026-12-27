@@ -177,8 +177,8 @@ async function* claudeConcierge(messages: ChatMessage[], ctx: ChatContext): Asyn
           const out = await runTool(name, parsed.data);
           cards.push(...out.cards);
           results.push({ type: "tool_result", tool_use_id: tu.id, content: JSON.stringify(out.data) });
-        } catch (e) {
-          results.push({ type: "tool_result", tool_use_id: tu.id, is_error: true, content: `Tool failed: ${(e as Error).message}` });
+        } catch {
+          results.push({ type: "tool_result", tool_use_id: tu.id, is_error: true, content: "Travel data unavailable." });
         }
       })
     );
