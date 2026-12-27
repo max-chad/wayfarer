@@ -1,12 +1,14 @@
 import { Ban, BedDouble, Building2, Code2, Crown, HandCoins, Megaphone, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { revenueByDay } from "@/lib/data/revenue";
-import { COMMISSION, PRODUCTS, STREAM_LABELS, formatCents, hotelCpcRangeCents, type RevenueStream } from "@/lib/plans";
+import { ListingActivity } from "@/components/business/ListingActivity";
+import example from "@/data/generated/demo-report.json";
+import { COMMISSION, PRODUCTS, STREAM_LABELS, formatCents, hotelCpcRangeCents } from "@/lib/plans";
+import { formatDate, formatNumber, pluralize } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "How Wayfarer makes money",
-  description: "Every way Wayfarer earns money, what businesses can and can't pay for, and the rules that keep rankings and AI answers independent.",
+  description: "How the Wayfarer demo models travel revenue and keeps rankings and AI answers independent.",
 };
 
 const STREAMS: { id: string; icon: typeof BedDouble; title: string; body: React.ReactNode }[] = [
@@ -16,7 +18,7 @@ const STREAMS: { id: string; icon: typeof BedDouble; title: string; body: React.
     title: "Hotel booking partners",
     body: (
       <>
-        Hotel pages show prices from booking partners, sorted from cheapest to most expensive. When you click a deal, the partner pays us a small fee per click, between{" "}
+        Hotel pages sort partner offers by price. The demo assigns each eligible click a fee between{" "}
         {formatCents(hotelCpcRangeCents().min, { decimals: true })} and {formatCents(hotelCpcRangeCents().max, { decimals: true })} depending on the hotel&apos;s price level and the partner. The
         fee doesn&apos;t change the order, and hotels on Business Insights can show a commission-free Book Direct link right alongside.
       </>
@@ -28,8 +30,8 @@ const STREAMS: { id: string; icon: typeof BedDouble; title: string; body: React.
     title: "Tours, tickets and tables",
     body: (
       <>
-        When you book an experience or ticket on Wayfarer the operator pays us {Math.round(COMMISSION.experienceRate * 100)}% of the booking value. Restaurants pay{" "}
-        {formatCents(COMMISSION.restaurantPerCoverCents, { decimals: true })} per seated guest for reservations. You pay the same price you&apos;d pay the venue directly.
+        Confirmed tours and tickets earn a simulated commission of {Math.round(COMMISSION.experienceRate * 100)}% of the booking value. Restaurant reservations earn{" "}
+        {formatCents(COMMISSION.restaurantPerCoverCents, { decimals: true })} per guest booked. Canceling reverses the commission.
       </>
     ),
   },
@@ -70,7 +72,7 @@ const STREAMS: { id: string; icon: typeof BedDouble; title: string; body: React.
     id: "api",
     icon: Code2,
     title: "API & data",
-    body: <>Travel apps, tourism boards and publishers license our places data and AI review insights through the developer API. We never sell personal data.</>,
+    body: <>The developer API offers places data and AI review insights on a metered plan. We never sell personal data.</>,
   },
 ];
 
@@ -83,40 +85,61 @@ const NEVER = [
 ];
 
 export default function HowWeMakeMoney() {
-  const days = revenueByDay(30);
-  const totals: Partial<Record<RevenueStream, number>> = {};
-  for (const d of days) for (const [k, v] of Object.entries(d.streams)) totals[k as RevenueStream] = (totals[k as RevenueStream] || 0) + (v || 0);
-  const sum = Object.values(totals).reduce((s, v) => s + (v || 0), 0) || 1;
-  const mix = (Object.keys(STREAM_LABELS) as RevenueStream[]).map((k) => ({ k, pct: ((totals[k] || 0) / sum) * 100 })).filter((x) => x.pct > 0);
+  const { activity, plus, cents } = example;
+  const total = Object.values(cents).reduce((sum, amount) => sum + amount, 0);
+  const mix = (Object.keys(cents) as (keyof typeof cents)[]).map((k) => ({ k, pct: total ? (cents[k] / total) * 100 : 0 }));
+  const closing = plus.opening + plus.started - plus.ended;
 
   return (
-    <div className="container-page max-w-4xl pt-12">
+    <div className="container-page max-w-4xl pt-12" lang="en">
       <div className="flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-400">
         <HandCoins className="size-4" /> Transparency
       </div>
       <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight sm:text-5xl">How Wayfarer makes money</h1>
       <p className="mt-4 text-lg leading-relaxed text-muted">
-        Wayfarer is free because businesses pay us when travelers book, click through to a partner or choose to advertise. Here is every way we earn money — and the lines we
-        won&apos;t cross, because a travel advisor is only useful if you can trust it.
+        This coursework demo models how a travel site could earn money from referrals, bookings, ads and subscriptions.
+        Partners are fictional and no payments are collected.
       </p>
 
-      <div className="card mt-8 p-5">
-        <div className="text-sm font-semibold">Where our revenue came from in the last 30 days</div>
-        <div className="mt-3 flex h-4 overflow-hidden rounded-full">
-          {mix.map((m) => (
-            <div key={m.k} style={{ width: `${m.pct}%`, background: STREAM_LABELS[m.k].color }} title={`${STREAM_LABELS[m.k].label}: ${m.pct.toFixed(0)}%`} />
-          ))}
+      <section id="example" className="mt-10 scroll-mt-24">
+        <h2 className="font-display text-2xl font-semibold">A month in the travel marketplace</h2>
+        <p className="mt-1 text-sm text-muted">
+          Simulated example · {formatDate(example.start)} – {formatDate(example.through)} UTC.
+          These figures come from a fixed demo dataset. Activity on this site never changes them.
+        </p>
+        <div className="card mt-4 p-5">
+          <h3 className="flex flex-wrap justify-between gap-2 font-semibold">
+            <span>Simulated revenue by source</span> <span>{formatCents(total)}</span>
+          </h3>
+          <div className="mt-3 flex h-4 overflow-hidden rounded-full" aria-hidden="true">
+            {mix.map(({ k, pct }) => <div key={k} style={{ width: `${pct}%`, background: STREAM_LABELS[k].color }} />)}
+          </div>
+          <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+            {mix.map(({ k, pct }) => (
+              <div key={k} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <dt><span aria-hidden="true" className="mr-2 inline-block size-2.5 rounded-sm" style={{ background: STREAM_LABELS[k].color }} />{STREAM_LABELS[k].label}</dt>
+                <dd className="tabular-nums">{formatCents(cents[k])} <span className="text-muted">({pct.toFixed(1)}%)</span></dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-          {mix.map((m) => (
-            <span key={m.k} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: STREAM_LABELS[m.k].color }} />
-              {STREAM_LABELS[m.k].label} <strong>{m.pct.toFixed(0)}%</strong>
-            </span>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-muted">Computed live from this demo&apos;s (fictional) data.</p>
-      </div>
+        <p className="mt-6 leading-relaxed text-ink-2">
+          The demo logged {formatNumber(activity.views)} listing views across {activity.listingDays} days. Only some pages offer each action.
+          Comparing fees per 100 eligible views shows what each route earns, even when a traveler takes several actions.
+        </p>
+        <ListingActivity activity={activity} days={30} />
+        <details className="card mt-4 p-5">
+          <summary className="cursor-pointer font-semibold">Which Plus subscriptions count toward retention?</summary>
+          <p className="mt-3 leading-relaxed text-ink-2">
+            {formatNumber(plus.retained)} of the {formatNumber(plus.opening)} subscriptions active at the start stayed active through month-end
+            {plus.opening > 0 && ` (${((plus.retained / plus.opening) * 100).toFixed(1)}% retention)`}.
+            {" "}{pluralize(plus.started, "new subscription")} started and {formatNumber(plus.ended)} ended, leaving {formatNumber(closing)} active.
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            New starts are excluded from retention. The closing count includes {pluralize(plus.pending, "pending cancellation")} until the billing periods end.
+          </p>
+        </details>
+      </section>
 
       <div className="mt-10 space-y-6">
         {STREAMS.map((s) => (

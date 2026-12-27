@@ -9,8 +9,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const user = await getCurrentUser();
-  const trip = getTrip(Number(id));
-  if (!trip || (!trip.isPublic && trip.userId !== user?.id)) return new Response("Not found", { status: 404 });
+  const trip = getTrip(Number(id), user?.id);
+  if (!trip) return new Response("Not found", { status: 404 });
   if (!user || getPlan(user.id) !== "plus") return Response.json({ error: "GPX export is a Wayfarer Plus feature.", upgrade: true }, { status: 402 });
 
   const stops = trip.items.filter((i) => i.place).sort((a, b) => a.day - b.day || a.position - b.position);

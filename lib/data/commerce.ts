@@ -7,22 +7,20 @@ import { localToUtcMs, nowAt } from "../time";
 import type { DestinationInfo, ImageRef, PlaceDetails, PlaceType } from "../types";
 import { rng } from "../utils";
 import { getPlan, sweepSubscriptions } from "./billing";
+import { countBooking } from "./booking-writer";
 import { notify } from "./notifications";
 import { addTripItem, getTrip } from "./trips";
 
 // ── Analytics counters (aggregated per place per day; no personal data) ─────
 
-type Counter = "views" | "saves" | "clickouts" | "bookings";
-
-export function bumpPlaceDaily(placeId: number, field: Counter, n = 1, cents?: { clickout?: number; commission?: number }, day = todayIso()) {
+export function bumpPlaceDaily(placeId: number, field: "views" | "saves") {
   try {
     db()
       .prepare(
-        `INSERT INTO place_daily (place_id, day, ${field}, clickout_cents, commission_cents) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(place_id, day) DO UPDATE SET ${field} = ${field} + excluded.${field},
-           clickout_cents = clickout_cents + excluded.clickout_cents, commission_cents = commission_cents + excluded.commission_cents`
+        `INSERT INTO place_daily (place_id, day, ${field}) VALUES (?, ?, 1)
+         ON CONFLICT(place_id, day) DO UPDATE SET ${field} = ${field} + 1`
       )
-      .run(placeId, day, n, cents?.clickout ?? 0, cents?.commission ?? 0);
+      .run(placeId, todayIso());
   } catch {
     /* analytics must never break a page */
   }
@@ -190,10 +188,16 @@ export function recordClickout(p: ClickoutPayload, visitor: string, userId: numb
   if (!row) return { revenueCents: 0, billable: false };
   const bill = billable(`${visitor}:${p.pl}:${p.pk}`);
   const revenue = bill ? hotelCpcCents(row.price_level, p.pk) : 0;
-  db()
-    .prepare("INSERT INTO clickouts (place_id, user_id, partner, price_cents, revenue_cents) VALUES (?, ?, ?, ?, ?)")
-    .run(p.pl, userId, p.pk, Math.round(p.pr), revenue);
-  if (bill) bumpPlaceDaily(p.pl, "clickouts", 1, { clickout: revenue });
+  const conn = db();
+  conn.transaction(() => {
+    const { day } = conn
+      .prepare("INSERT INTO clickouts (place_id, user_id, partner, price_cents, revenue_cents) VALUES (?, ?, ?, ?, ?) RETURNING substr(created_at, 1, 10) day")
+      .get(p.pl, userId, p.pk, Math.round(p.pr), revenue) as { day: string };
+    if (bill) conn.prepare(
+      `INSERT INTO place_daily (place_id, day, clickouts, clickout_cents) VALUES (?, ?, 1, ?)
+       ON CONFLICT(place_id, day) DO UPDATE SET clickouts = clickouts + 1, clickout_cents = clickout_cents + excluded.clickout_cents`
+    ).run(p.pl, day, revenue);
+  })();
   return { revenueCents: revenue, billable: bill, place: { slug: row.slug, name: row.name } };
 }
 
@@ -361,7 +365,7 @@ export function createBooking(
   const conn = db();
   let tripId: number | null = null;
   if (input.tripId) {
-    const trip = getTrip(input.tripId);
+    const trip = getTrip(input.tripId, userId);
     const destId = (conn.prepare("SELECT destination_id FROM places WHERE id = ?").get(input.placeId) as { destination_id: number }).destination_id;
     if (!trip || trip.userId !== userId) throw new BookingError("Trip not found");
     if (trip.destinationId !== destId) throw new BookingError("That trip is for a different destination");
@@ -381,17 +385,18 @@ export function createBooking(
       const cutoff = input.date === local2.date ? addMinutes(local2.time, 60) : null;
       const left = cutoff && input.time <= cutoff ? 0 : Math.max(0, slotBaseCapacity(input.placeId, input.date, input.time, avail.kind) - booked);
       if (left < need) throw new BookingError("That time just filled up — pick another slot");
-      return conn
+      const booking = conn
         .prepare(
           "INSERT INTO bookings (ref, user_id, place_id, trip_id, kind, date, time, party, total_cents, commission_cents, contact_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
-        .run(ref, userId, input.placeId, tripId, avail.kind, input.date, input.time, input.party, total, commission, input.contactName.slice(0, 80), (input.notes || "").slice(0, 400)).lastInsertRowid;
+        .run(ref, userId, input.placeId, tripId, avail.kind, input.date, input.time, input.party, total, commission, input.contactName.slice(0, 80), (input.notes || "").slice(0, 400));
+      countBooking(conn, booking.lastInsertRowid);
+      return booking.lastInsertRowid;
     })()
   );
-  bumpPlaceDaily(input.placeId, "bookings", 1, { commission });
 
   if (tripId) {
-    const trip = getTrip(tripId)!;
+    const trip = getTrip(tripId, userId)!;
     let day = 1;
     if (trip.startDate) {
       const diff = Math.round((Date.parse(input.date) - Date.parse(trip.startDate)) / 86400000) + 1;
@@ -435,11 +440,17 @@ export function cancelBooking(userId: number, ref: string) {
   if (b.status === "canceled") return b;
   if (!isCancellable(b)) throw new BookingError("Free cancellation ends 24 hours before the start time — please contact the venue");
   const conn = db();
-  conn.prepare("UPDATE bookings SET status = 'canceled' WHERE id = ?").run(b.id);
-  conn
-    .prepare("UPDATE place_daily SET bookings = MAX(0, bookings - 1), commission_cents = MAX(0, commission_cents - ?) WHERE place_id = ? AND day = ?")
-    .run(b.commissionCents, b.place.id, b.createdAt.slice(0, 10));
-  if (b.tripId) conn.prepare("DELETE FROM trip_items WHERE trip_id = ? AND place_id = ? AND note LIKE ?").run(b.tripId, b.place.id, `%${b.ref}%`);
+  conn.transaction(() => {
+    const updated = conn.prepare("UPDATE bookings SET status = 'canceled' WHERE id = ? AND status = 'confirmed'").run(b.id);
+    if (!updated.changes) return;
+    // Older seeds wrote the two demo bookings without ever crediting their commissions.
+    if (!b.ref.startsWith("WF-DEMO") || conn.prepare("SELECT 1 FROM meta WHERE key = 'demo_bookings_counted'").get()) {
+      conn
+        .prepare("UPDATE place_daily SET bookings = MAX(0, bookings - 1), commission_cents = MAX(0, commission_cents - ?) WHERE place_id = ? AND day = ?")
+        .run(b.commissionCents, b.place.id, b.createdAt.slice(0, 10));
+    }
+    if (b.tripId) conn.prepare("DELETE FROM trip_items WHERE trip_id = ? AND place_id = ? AND note LIKE ?").run(b.tripId, b.place.id, `%${b.ref}%`);
+  })();
   return { ...b, status: "canceled" as const };
 }
 

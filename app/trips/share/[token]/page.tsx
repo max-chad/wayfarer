@@ -16,9 +16,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SharedTripPage({ params }: Props) {
   const { token } = await params;
-  const trip = getTripByShareToken(token);
-  if (!trip) notFound();
   const user = await getCurrentUser();
+  const trip = getTripByShareToken(token, user?.id);
+  if (!trip) notFound();
   const dest = trip.destinationId ? getDestinationById(trip.destinationId) : null;
   const weather = dest && trip.startDate ? await weatherForTrip(dest.lat, dest.lng, dest.climate, trip.startDate, trip.days) : [];
   return (

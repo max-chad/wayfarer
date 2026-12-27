@@ -1,5 +1,7 @@
 import { db, json } from "../db";
+import { DEMO_EMAIL } from "../seed";
 import type { PublicUser, SessionUser } from "../types";
+import { DEMO_MODE } from "./billing";
 import { toPublicUser, type UserRow } from "./mappers";
 
 export function toSessionUser(r: UserRow): SessionUser {
@@ -13,9 +15,18 @@ export function toSessionUser(r: UserRow): SessionUser {
   };
 }
 
+export function isSharedDemo(user: Pick<UserRow, "email">) {
+  return user.email?.toLowerCase() === DEMO_EMAIL.toLowerCase();
+}
+
+/** Also protects sessions and API keys created before a switch out of demo mode. */
+export function canSignIn(user: Pick<UserRow, "email" | "role">) {
+  return !isSharedDemo(user) || (DEMO_MODE && user.role === "user");
+}
+
 export function getUserById(id: number): SessionUser | null {
   const r = db().prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | undefined;
-  return r ? toSessionUser(r) : null;
+  return r && canSignIn(r) ? toSessionUser(r) : null;
 }
 
 export function getUserByUsername(username: string): PublicUser | null {
@@ -24,7 +35,8 @@ export function getUserByUsername(username: string): PublicUser | null {
 }
 
 export function getUserForLogin(identifier: string) {
-  return db().prepare("SELECT * FROM users WHERE email = ? OR username = ?").get(identifier, identifier) as (UserRow & { password_hash: string | null }) | undefined;
+  const user = db().prepare("SELECT * FROM users WHERE email = ? OR username = ?").get(identifier, identifier) as (UserRow & { password_hash: string | null }) | undefined;
+  return user && canSignIn(user) ? user : undefined;
 }
 
 // ── Gamification ────────────────────────────────────────────────────────────

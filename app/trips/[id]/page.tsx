@@ -11,15 +11,15 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const t = getTrip(Number(id));
+  const t = getTrip(Number(id), (await getCurrentUser())?.id);
   return { title: t ? t.title : "Trip" };
 }
 
 export default async function TripPage({ params }: Props) {
   const { id } = await params;
   const user = await getCurrentUser();
-  const trip = getTrip(Number(id));
-  if (!trip || (trip.userId !== user?.id && !trip.isPublic)) notFound();
+  const trip = getTrip(Number(id), user?.id);
+  if (!trip) notFound();
   const dest = trip.destinationId ? getDestinationById(trip.destinationId) : null;
   const weather = dest && trip.startDate ? await weatherForTrip(dest.lat, dest.lng, dest.climate, trip.startDate, trip.days) : [];
   return (

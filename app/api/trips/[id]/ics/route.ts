@@ -24,8 +24,8 @@ function stamp(date: Date, minutes: number) {
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const user = await getCurrentUser();
-  const trip = getTrip(Number(id));
-  if (!trip || (!trip.isPublic && trip.userId !== user?.id)) return new Response("Not found", { status: 404 });
+  const trip = getTrip(Number(id), user?.id);
+  if (!trip) return new Response("Not found", { status: 404 });
   const origin = new URL(req.url).origin;
   // Floating local times: calendars show them in the traveller's current timezone, i.e. the destination's.
   const start = trip.startDate ? new Date(trip.startDate + "T00:00:00Z") : new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");

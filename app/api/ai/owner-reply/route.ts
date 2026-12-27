@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const r = db()
     .prepare(
       `SELECT r.rating, r.title, r.body, u.display_name AS author, p.name AS place_name, p.type AS place_type FROM reviews r
-       JOIN users u ON u.id = r.user_id JOIN places p ON p.id = r.place_id WHERE r.id = ? AND r.place_id = ?`
+       JOIN users u ON u.id = r.user_id JOIN places p ON p.id = r.place_id WHERE r.id = ? AND r.place_id = ? AND r.status = 'published'`
     )
     .get(parsed.data.reviewId, auth.biz.placeId) as { rating: number; title: string; body: string; author: string; place_name: string; place_type: PlaceType } | undefined;
   if (!r) return fail("Review not found for this listing", 404);

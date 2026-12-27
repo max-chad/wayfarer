@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { seedDatabase } from "./seed";
+import { seedDatabase, SEED_VERSION } from "./seed";
 
 type DB = Database.Database;
 
@@ -10,7 +10,7 @@ declare global {
   var __wayfarerDb: DB | undefined;
 }
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = Number(SEED_VERSION);
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -415,7 +415,12 @@ export function isSeeded(conn: DB) {
 export function db(): DB {
   if (!globalThis.__wayfarerDb) {
     const conn = openDatabase();
-    if (!isSeeded(conn)) seedDatabase(conn, { log: console.log });
+    try {
+      if (!isSeeded(conn)) seedDatabase(conn, { log: console.log });
+    } catch (error) {
+      conn.close();
+      throw error;
+    }
     globalThis.__wayfarerDb = conn;
   }
   return globalThis.__wayfarerDb;

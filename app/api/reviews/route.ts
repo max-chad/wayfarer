@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { clientKey, fail, ok, parseJson, rateLimit, requireUser } from "@/lib/api";
 import { db } from "@/lib/db";
-import { createReview } from "@/lib/data/reviews";
+import { createReview, ReviewError } from "@/lib/data/reviews";
 
 const Body = z.object({
   placeId: z.number().int(),
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
     const res = createReview({ ...d, userId: auth.user.id });
     return ok(res);
   } catch (e) {
-    return fail((e as Error).message, 400);
+    if (e instanceof ReviewError) return fail(e.message);
+    return fail("Could not save your review.", 500);
   }
 }

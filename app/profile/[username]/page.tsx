@@ -28,7 +28,7 @@ export default async function ProfilePage({ params }: Props) {
   const me = await getCurrentUser();
   const isMe = me?.id === u.id;
   const stats = userStats(u.id);
-  const reviews = userReviews(u.id, 30);
+  const reviews = userReviews(u.id, 30, me?.id);
   const map = reviewedPlacesMap(u.id);
   const trips = listTrips(u.id).filter((t) => t.isPublic || isMe);
 

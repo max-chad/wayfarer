@@ -1,18 +1,13 @@
-// Regression net for the money/quota/trust logic. Runs with `npm test` (node --test) against a
-// temporary copy of the seeded database, the way scripts/test-claude-paths.ts does.
+// The domain tests always use a fresh seed. Never copy a developer's local data.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import test from "node:test";
 
-const src = path.join(process.cwd(), "data", "wayfarer.db");
-const tmpDb = path.join(os.tmpdir(), `wayfarer-test-${process.pid}.db`);
-if (fs.existsSync(src)) fs.copyFileSync(src, tmpDb); // otherwise db() seeds a fresh file automatically
-process.env.DATABASE_PATH = tmpDb;
+process.env.DATABASE_PATH = ":memory:";
 
 const { consumeQuota, sweepSubscriptions, subscribe } = await import("../lib/data/billing");
-const { isCancellable } = await import("../lib/data/commerce");
+const { cancelBooking, isCancellable } = await import("../lib/data/commerce");
+const { partnerSplit, recentBookings, revenueByDay, revenueSummary } = await import("../lib/data/revenue");
+const { addDays } = await import("../lib/pricing");
 const { createReview } = await import("../lib/data/reviews");
 const { db } = await import("../lib/db");
 const { TRUST_HOLD_THRESHOLD, scoreReviewTrust } = await import("../lib/ai/local/trust");
@@ -22,9 +17,30 @@ const sqlNow = () => (db().prepare("SELECT datetime('now') v").get() as { v: str
 const mkUser = () =>
   Number(db().prepare("INSERT INTO users (username, display_name) VALUES (?, ?)").run(`t${process.pid}-${Math.random().toString(36).slice(2, 8)}`, "Test User").lastInsertRowid);
 
-test.after(() => {
-  db().close(); // Windows refuses to unlink a file with an open handle
-  for (const f of [tmpDb, `${tmpDb}-wal`, `${tmpDb}-shm`]) fs.rmSync(f, { force: true });
+test.after(() => { db().close(); });
+
+test("the fresh seed reconciles daily hotel fees and reverses only the canceled demo booking", () => {
+  const { last } = db().prepare("SELECT MAX(day) last FROM place_daily").get() as { last: string };
+  const period = { start: addDays(last, -29), end: addDays(last, 1) };
+  const history = revenueByDay({ ...period, start: addDays(last, -89) });
+  assert.equal(revenueSummary(history).listingDays, 90);
+  assert.equal(partnerSplit(period).loggedDays, 30);
+  const clicks = db().prepare("SELECT substr(created_at, 1, 10) day, COUNT(*) n, SUM(revenue_cents) cents FROM clickouts GROUP BY day ORDER BY day").all();
+  assert.deepEqual(clicks, history.slice(-30).map((d) => ({ day: d.day, n: d.clickouts, cents: d.streams.affiliate })));
+
+  const demo = db().prepare("SELECT id, role FROM users WHERE username = 'demo'").get() as { id: number; role: string };
+  assert.equal(demo.role, "user");
+  const records = recentBookings(period);
+  assert.equal(records.length, 2);
+  for (const b of records) {
+    const original = history.find((d) => d.day === b.createdAt.slice(0, 10))!;
+    cancelBooking(demo.id, b.ref);
+    cancelBooking(demo.id, b.ref);
+    const [day] = revenueByDay({ start: original.day, end: addDays(original.day, 1) });
+    assert.equal(day.bookings, original.bookings - 1);
+    assert.equal(day.total, original.total - b.commissionCents);
+  }
+  assert.ok(recentBookings(period).every((b) => b.status === "canceled" && b.commissionCents === 0));
 });
 
 // ── subscription renewal math ───────────────────────────────────────────────
