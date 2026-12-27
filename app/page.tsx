@@ -39,13 +39,13 @@ export default async function HomePage() {
   return (
     <div>
       {/* ───────────── HERO ───────────── */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 -z-10">
+      <section className="relative">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-40 -top-40 size-[520px] rounded-full bg-brand-300/25 blur-3xl dark:bg-brand-700/20" />
           <div className="absolute -right-32 top-20 size-[420px] rounded-full bg-coral-300/25 blur-3xl dark:bg-coral-700/15" />
         </div>
         <div className="container-page grid items-center gap-10 pb-12 pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:pb-20 lg:pt-16">
-          <div className="animate-fade-up">
+          <div className="animate-fade-up relative focus-within:z-20">
             <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 shadow-soft">
               <span className="ai-gradient grid size-5 place-items-center rounded-full">
                 <Sparkles className="size-3 text-white" />

@@ -1,4 +1,11 @@
 {
+  "suggest": {
+    "label": "Search",
+    "places": "Places",
+    "smart": "Search for “{query}”",
+    "hint": "Try a budget, neighbourhood or mood",
+    "hotel": "Hotel", "restaurant": "Restaurant", "attraction": "Thing to do", "experience": "Experience"
+  },
   "nav": { "destinations": "Destinations", "plan": "Plan a trip", "concierge": "Concierge", "map": "Map", "trips": "Trips" },
   "header": { "signIn": "Sign in", "searchPlaceholder": "Search places, cities or ask anything…", "openMenu": "Open menu", "closeMenu": "Close menu", "menu": "Menu", "switchLang": "Switch language" },
   "mobile": { "matcher": "Destination matcher", "tools": "Travel tools", "saved": "Saved places", "bookings": "My bookings", "leaderboard": "Top contributors", "plus": "Wayfarer Plus", "forBusiness": "For businesses", "howItWorks": "How Wayfarer works" },
