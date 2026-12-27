@@ -39,7 +39,7 @@ interface ItemRow {
   cost_usd: number;
 }
 
-function hydrate(row: TripRow, withItems = true): Trip {
+function hydrate(row: TripRow, withItems = true, viewerId?: number): Trip {
   const conn = db();
   const dest = row.destination_id ? getDestinationById(row.destination_id) : null;
   let items: TripItem[] = [];
@@ -53,7 +53,8 @@ function hydrate(row: TripRow, withItems = true): Trip {
       position: r.position,
       placeId: r.place_id,
       title: r.title,
-      note: r.note,
+      // Older and current bookings use the reference in storage to match cancellations.
+      note: row.user_id === viewerId ? r.note : r.note.replace(/\bWF-[A-Z0-9]{6}\b/g, "[booking reference hidden]"),
       startTime: r.start_time,
       durationMin: r.duration_min,
       kind: r.kind,
@@ -100,14 +101,14 @@ export function publicTrips(limit = 6) {
   return rows.map((r) => hydrate(r, false));
 }
 
-export function getTrip(id: number): Trip | null {
-  const r = db().prepare("SELECT * FROM trips WHERE id = ?").get(id) as TripRow | undefined;
-  return r ? hydrate(r) : null;
+export function getTrip(id: number, viewerId: number | undefined): Trip | null {
+  const r = db().prepare("SELECT * FROM trips WHERE id = ? AND (is_public = 1 OR user_id = ?)").get(id, viewerId ?? null) as TripRow | undefined;
+  return r ? hydrate(r, true, viewerId) : null;
 }
 
-export function getTripByShareToken(token: string): Trip | null {
+export function getTripByShareToken(token: string, viewerId?: number): Trip | null {
   const r = db().prepare("SELECT * FROM trips WHERE share_token = ? AND is_public = 1").get(token) as TripRow | undefined;
-  return r ? hydrate(r) : null;
+  return r ? hydrate(r, true, viewerId) : null;
 }
 
 export function canEditTrip(trip: Trip | null, userId: number | undefined | null) {
@@ -230,7 +231,7 @@ export function reorderTripItems(tripId: number, order: { id: number; day: numbe
 
 export function duplicateTrip(tripId: number, userId: number) {
   const conn = db();
-  const t = getTrip(tripId);
+  const t = getTrip(tripId, userId);
   if (!t) return null;
   const id = createTrip(userId, {
     title: `${t.title} (copy)`,

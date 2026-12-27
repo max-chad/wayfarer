@@ -1,5 +1,7 @@
 import { db, json } from "../db";
-import { DEMO_EMAIL, recomputePlaceStats } from "../seed";
+import { hashPassword, verifyPassword } from "../password";
+import { recomputePlaceStats } from "../seed";
+import { isSharedDemo } from "./users";
 
 /** Everything Wayfarer holds about a user, for the data-export right (GDPR Art. 20 / CCPA). */
 export function exportUserData(userId: number) {
@@ -40,6 +42,19 @@ export function exportUserData(userId: number) {
 
 export class AccountError extends Error {}
 
+export function changePassword(userId: number, current: string, next: string) {
+  const conn = db();
+  const user = conn.prepare("SELECT email, password_hash FROM users WHERE id = ?").get(userId) as { email: string | null; password_hash: string | null } | undefined;
+  if (!user || !verifyPassword(current, user.password_hash)) throw new AccountError("Current password is incorrect");
+  if (isSharedDemo(user)) throw new AccountError("The password for the shared demo account cannot be changed.");
+  const nextHash = hashPassword(next);
+  conn.transaction(() => {
+    const updated = conn.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?").run(nextHash, userId, user.password_hash);
+    if (!updated.changes) throw new AccountError("Password changed elsewhere. Sign in again.");
+    conn.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  })();
+}
+
 /**
  * Deletes an account and its personal content. Reviews are removed (and ratings recomputed);
  * booking and invoice records are kept for accounting with the name stripped.
@@ -48,7 +63,7 @@ export function deleteAccount(userId: number) {
   const conn = db();
   const u = conn.prepare("SELECT email FROM users WHERE id = ?").get(userId) as { email: string | null } | undefined;
   if (!u) throw new AccountError("Account not found");
-  if (u.email === DEMO_EMAIL) throw new AccountError("The shared demo account can't be deleted. Create your own account to try this.");
+  if (isSharedDemo(u)) throw new AccountError("The shared demo account can't be deleted. Create your own account to try this.");
   const placeIds = (conn.prepare("SELECT DISTINCT place_id FROM reviews WHERE user_id = ?").all(userId) as { place_id: number }[]).map((r) => r.place_id);
   conn.transaction(() => {
     // Keep other reviews' helpful counts honest once this user's votes disappear.

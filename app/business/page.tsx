@@ -1,12 +1,11 @@
 import { BadgeCheck, BarChart3, BookOpenCheck, Check, Megaphone, MessageCircleReply, Scale, Search, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import example from "@/data/generated/demo-report.json";
 import { getCurrentUser } from "@/lib/auth";
-import { businessDirectoryStats, isBusinessOwner, MIN_CPC_CENTS, MIN_DAILY_BUDGET_CENTS } from "@/lib/data/business";
-import { funnel } from "@/lib/data/revenue";
-import { siteStats } from "@/lib/data/misc";
+import { isBusinessOwner, MIN_CPC_CENTS, MIN_DAILY_BUDGET_CENTS } from "@/lib/data/business";
 import { BUSINESS_TIERS, formatCents } from "@/lib/plans";
-import { cn } from "@/lib/utils";
+import { cn, formatMonthYear, formatNumber } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Wayfarer for Business",
@@ -23,9 +22,6 @@ const VALUE = [
 export default async function BusinessLanding() {
   const user = await getCurrentUser();
   const owner = user ? isBusinessOwner(user.id) : false;
-  const stats = siteStats();
-  const dir = businessDirectoryStats();
-  const f = funnel(30);
   return (
     <div>
       <section className="relative overflow-hidden border-b border-line bg-gradient-to-br from-brand-900 via-brand-800 to-brand-950 text-white">
@@ -51,16 +47,20 @@ export default async function BusinessLanding() {
           </div>
           <div className="grid grid-cols-2 gap-3 self-center">
             {[
-              [f.views ? Math.round(f.views / 1000) + "k" : "—", "listing views in the last 30 days"],
-              [stats.reviews.toLocaleString("en-US"), "reviews read by our AI"],
-              [dir.claimed.toLocaleString("en-US"), "businesses already claimed"],
-              [f.bookings ? f.bookings.toLocaleString("en-US") : "—", "bookings & reservations last 30 days"],
+              [formatNumber(example.activity.views), "listing views in 30 days"],
+              [formatNumber(example.reviews), "published reviews"],
+              [formatNumber(example.claimed), "claimed listings"],
+              [formatNumber(example.activity.bookings), "net on-site bookings in 30 days"],
             ].map(([n, l]) => (
               <div key={l} className="rounded-2xl bg-white/10 p-5 backdrop-blur">
-                <div className="font-display text-3xl font-semibold">{n}</div>
+                <div className="font-display text-xl font-semibold [overflow-wrap:anywhere] sm:text-3xl">{n}</div>
                 <div className="mt-1 text-sm text-white/75">{l}</div>
               </div>
             ))}
+            <p className="col-span-2 text-sm text-white/80">
+              Simulated example for {formatMonthYear(example.start.slice(0, 7))}.{" "}
+              <Link href="/how-we-make-money#example" className="text-white underline underline-offset-4">See how the figures work</Link>
+            </p>
           </div>
         </div>
       </section>
@@ -166,7 +166,7 @@ export default async function BusinessLanding() {
           {[
             ["Can I remove a negative review?", "No. You can reply publicly, and you can report a review that breaks our guidelines (for example a fake or conflict-of-interest review). Our trust team and authenticity model decide — paying customers get no special treatment."],
             ["Will upgrading improve my ranking?", "No. Rankings are a Bayesian score of published reviews that pass our authenticity checks. What paid plans give you is better information and a better way to convert the travelers who already find you."],
-            ["How do bookings work?", "Experiences and restaurants can receive bookings directly from their Wayfarer page. We charge a commission only on completed bookings (8% of the booking value for tours and tickets, a per-guest fee for restaurant reservations)."],
+            ["How do bookings work?", "Travelers can book tours, paid attractions and tables on Wayfarer. The demo records a commission at confirmation and reverses it on cancellation."],
             ["Can I cancel?", "Yes, anytime from your dashboard. You keep paid features until the end of the billing period."],
           ].map(([q, a]) => (
             <details key={q} className="group py-4">

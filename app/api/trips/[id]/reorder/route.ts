@@ -12,7 +12,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const auth = await requireUser();
   if ("error" in auth) return auth.error;
   const { id } = await ctx.params;
-  const trip = getTrip(Number(id));
+  const trip = getTrip(Number(id), auth.user.id);
   if (!canEditTrip(trip, auth.user.id)) return fail("Trip not found", 404);
   const parsed = await parseJson(req, Body);
   if ("error" in parsed) return parsed.error;
@@ -21,5 +21,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     trip!.id,
     parsed.data.order.filter((o) => owned.has(o.id) && o.day <= trip!.days)
   );
-  return ok({ trip: getTrip(trip!.id) });
+  return ok({ trip: getTrip(trip!.id, auth.user.id) });
 }

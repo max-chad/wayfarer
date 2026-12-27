@@ -140,18 +140,22 @@ export function ReviewCard({ review, showPlace = false, highlight, onDeleted }: 
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
         <span>Written {timeAgo(review.createdAt)}</span>
-        <button onClick={vote} className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium transition-colors", voted ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-line hover:border-line-strong")}>
-          <ThumbsUp className="size-3.5" /> Helpful{helpful > 0 && ` · ${helpful}`}
-        </button>
-        {foreign && (
-          <button onClick={translate} className="inline-flex items-center gap-1 hover:text-ink" disabled={translating}>
-            <Globe2 className="size-3.5" />
-            {translating ? "Translating…" : translation && !showOriginal ? `Show original (${LANG_NAMES[review.language] || review.language})` : `Translate from ${LANG_NAMES[review.language] || review.language}`}
-          </button>
-        )}
-        <button onClick={report} className="inline-flex items-center gap-1 hover:text-ink">
-          <Flag className="size-3.5" /> Report
-        </button>
+        {review.status === "published" ? (
+          <>
+            <button onClick={vote} className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium transition-colors", voted ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-line hover:border-line-strong")}>
+              <ThumbsUp className="size-3.5" /> Helpful{helpful > 0 && ` · ${helpful}`}
+            </button>
+            {foreign && (
+              <button onClick={translate} className="inline-flex items-center gap-1 hover:text-ink" disabled={translating}>
+                <Globe2 className="size-3.5" />
+                {translating ? "Translating…" : translation && !showOriginal ? `Show original (${LANG_NAMES[review.language] || review.language})` : `Translate from ${LANG_NAMES[review.language] || review.language}`}
+              </button>
+            )}
+            <button onClick={report} className="inline-flex items-center gap-1 hover:text-ink">
+              <Flag className="size-3.5" /> Report
+            </button>
+          </>
+        ) : <span>Awaiting moderation</span>}
         {(user?.id === review.userId || user?.role === "admin") && (
           <button onClick={remove} className="inline-flex items-center gap-1 hover:text-coral-600">
             <Trash2 className="size-3.5" /> Delete

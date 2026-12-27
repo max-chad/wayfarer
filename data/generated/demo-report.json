@@ -1,0 +1,33 @@
+{
+  "start": "2026-06-01",
+  "through": "2026-06-30",
+  "reviews": 17910,
+  "claimed": 88,
+  "activity": {
+    "views": 491774,
+    "hotelViews": 91237,
+    "clickouts": 7235,
+    "referralCents": 579033,
+    "bookableViews": 292083,
+    "bookings": 2444,
+    "commissionCents": 1768438,
+    "listingDays": 30,
+    "hotelDays": 30,
+    "bookableDays": 30
+  },
+  "plus": {
+    "started": 1,
+    "ended": 1,
+    "pending": 3,
+    "opening": 33,
+    "retained": 32
+  },
+  "cents": {
+    "commission": 1768438,
+    "affiliate": 579033,
+    "ads": 304829,
+    "business": 237300,
+    "api": 149500,
+    "subscriptions": 16779
+  }
+}

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "../db";
 import { bumpPlaceDaily } from "./commerce";
-import type { PlaceCardData } from "../types";
+import type { PlaceCardData, SessionUser } from "../types";
 import { placeSelect, toCard, type PlaceRow } from "./mappers";
 
 // ── Saves ───────────────────────────────────────────────────────────────────
@@ -97,14 +97,24 @@ export function getQuestion(id: number) {
 
 // ── Uploads ─────────────────────────────────────────────────────────────────
 
-export function saveUpload(userId: number | null, mime: string, data: Buffer) {
+export function saveUpload(userId: number, mime: string, data: Buffer) {
   const id = crypto.randomBytes(12).toString("hex");
   db().prepare("INSERT INTO uploads (id, user_id, mime, data) VALUES (?, ?, ?, ?)").run(id, userId, mime, data);
   return id;
 }
 
-export function getUpload(id: string) {
-  return db().prepare("SELECT mime, data FROM uploads WHERE id = ?").get(id) as { mime: string; data: Buffer } | undefined;
+export function getUpload(id: string, viewer: Pick<SessionUser, "id" | "role"> | null) {
+  // An upload is a private draft until its owner publishes a review using it.
+  return db()
+    .prepare(
+      `SELECT u.mime, u.data FROM uploads u
+       WHERE u.id = ? AND (u.user_id = ? OR EXISTS (
+         SELECT 1 FROM reviews r, json_each(r.photos) photo
+         WHERE r.user_id = u.user_id AND photo.value = '/api/uploads/' || u.id
+           AND (r.status = 'published' OR (r.status = 'flagged' AND ?))
+       ))`
+    )
+    .get(id, viewer?.id ?? null, Number(viewer?.role === "admin")) as { mime: string; data: Buffer } | undefined;
 }
 
 // ── AI cache & telemetry ────────────────────────────────────────────────────

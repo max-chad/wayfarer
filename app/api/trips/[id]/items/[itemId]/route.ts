@@ -17,20 +17,20 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const auth = await requireUser();
   if ("error" in auth) return auth.error;
   const { id, itemId } = await ctx.params;
-  const trip = getTrip(Number(id));
+  const trip = getTrip(Number(id), auth.user.id);
   if (!canEditTrip(trip, auth.user.id)) return fail("Trip not found", 404);
   const parsed = await parseJson(req, Patch);
   if ("error" in parsed) return parsed.error;
   updateTripItem(trip!.id, Number(itemId), parsed.data);
-  return ok({ trip: getTrip(trip!.id) });
+  return ok({ trip: getTrip(trip!.id, auth.user.id) });
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
   const auth = await requireUser();
   if ("error" in auth) return auth.error;
   const { id, itemId } = await ctx.params;
-  const trip = getTrip(Number(id));
+  const trip = getTrip(Number(id), auth.user.id);
   if (!canEditTrip(trip, auth.user.id)) return fail("Trip not found", 404);
   removeTripItem(trip!.id, Number(itemId));
-  return ok({ trip: getTrip(trip!.id) });
+  return ok({ trip: getTrip(trip!.id, auth.user.id) });
 }

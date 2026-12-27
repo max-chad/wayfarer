@@ -119,7 +119,7 @@ export function reviewsForAnalysis(placeId: number, limit = 400) {
 }
 
 export function getReview(id: number): Review | null {
-  const row = db().prepare(`${reviewSelect()} WHERE r.id = ?`).get(id) as ReviewRow | undefined;
+  const row = db().prepare(`${reviewSelect()} WHERE r.id = ? AND r.status = 'published'`).get(id) as ReviewRow | undefined;
   return row ? toReview(row) : null;
 }
 
@@ -135,10 +135,19 @@ export interface NewReview {
   photos: string[];
 }
 
+export class ReviewError extends Error {}
+
 export function createReview(input: NewReview) {
   const conn = db();
   const place = conn.prepare("SELECT id, type FROM places WHERE id = ?").get(input.placeId) as { id: number; type: PlaceType } | undefined;
-  if (!place) throw new Error("Place not found");
+  if (!place) throw new ReviewError("Place not found");
+  if (input.photos.length) {
+    const owned = conn.prepare("SELECT 1 FROM uploads WHERE id = ? AND user_id = ?");
+    for (const photo of input.photos) {
+      const id = /^\/api\/uploads\/([a-f0-9]{24})$/.exec(photo)?.[1];
+      if (!id || !owned.get(id, input.userId)) throw new ReviewError("Please attach photos you uploaded yourself.");
+    }
+  }
   const user = conn
     .prepare("SELECT created_at, (SELECT COUNT(*) FROM reviews WHERE user_id = users.id) n FROM users WHERE id = ?")
     .get(input.userId) as { created_at: string; n: number };
@@ -209,12 +218,12 @@ export function reportReview(reviewId: number, userId: number | null, reason: st
   db().prepare("INSERT INTO review_reports (review_id, user_id, reason) VALUES (?, ?, ?)").run(reviewId, userId, reason.slice(0, 500));
 }
 
-export function userReviews(userId: number, limit = 50) {
+export function userReviews(userId: number, limit = 50, viewerId?: number) {
   const rows = db()
     .prepare(
-      `${reviewSelect({ place: true })} WHERE r.user_id = ? AND r.status != 'removed' ORDER BY r.created_at DESC LIMIT ?`
+      `${reviewSelect({ place: true })} WHERE r.user_id = ? AND (r.status = 'published' OR (r.status = 'flagged' AND r.user_id = ?)) ORDER BY r.created_at DESC LIMIT ?`
     )
-    .all(userId, limit) as ReviewRow[];
+    .all(userId, viewerId ?? null, limit) as ReviewRow[];
   return rows.map(toReview);
 }
 
@@ -256,5 +265,5 @@ export function setOwnerResponse(reviewId: number, response: string) {
 }
 
 export function saveReviewTranslation(reviewId: number, t: { title: string; body: string }) {
-  db().prepare("UPDATE reviews SET translation = ? WHERE id = ?").run(JSON.stringify(t), reviewId);
+  db().prepare("UPDATE reviews SET translation = ? WHERE id = ? AND status = 'published'").run(JSON.stringify(t), reviewId);
 }

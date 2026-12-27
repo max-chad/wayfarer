@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "../db";
+import { canSignIn } from "./users";
 import { API_PLANS, type ApiPlanId } from "../plans";
 import { sweepSubscriptions } from "./billing";
 
@@ -65,8 +66,10 @@ export function authenticateApiRequest(req: Request): ApiAuth {
   const header = req.headers.get("authorization") || "";
   const key = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : (req.headers.get("x-api-key") || "").trim();
   if (!key) return { ok: false, status: 401, error: "Missing API key. Send it as `Authorization: Bearer <key>`." };
-  const row = db().prepare("SELECT id, user_id, revoked FROM api_keys WHERE key_hash = ?").get(sha256(key)) as { id: number; user_id: number; revoked: number } | undefined;
-  if (!row || row.revoked) return { ok: false, status: 401, error: "Invalid or revoked API key." };
+  const row = db()
+    .prepare("SELECT k.id, k.user_id, k.revoked, u.email, u.role FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.key_hash = ?")
+    .get(sha256(key)) as { id: number; user_id: number; revoked: number; email: string | null; role: "user" | "admin" } | undefined;
+  if (!row || row.revoked || !canSignIn(row)) return { ok: false, status: 401, error: "Invalid or revoked API key." };
   const plan = apiPlanFor(row.user_id);
   const used = monthlyApiUsage(row.user_id);
   if (used >= plan.quota) return { ok: false, status: 429, error: `Monthly quota of ${plan.quota.toLocaleString("en-US")} calls reached. Upgrade at /developers.`, limit: plan.quota, used };
