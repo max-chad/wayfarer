@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeLocale, translate, translateList, translatePlural } from "../lib/locale-core";
 
+test("search suggestions use the active language, including the typed query", () => {
+  assert.equal(translate("ru", "suggest.smart", { query: "Киото" }), "Найти «Киото»");
+  assert.equal(translate("en", "suggest.label"), "Search");
+  for (const kind of ["hotel", "restaurant", "attraction", "experience"]) {
+    assert.notEqual(translate("ru", "suggest." + kind), translate("en", "suggest." + kind));
+  }
+});
+
 test("normalizeLocale falls back to en on unknown input", () => {
   assert.equal(normalizeLocale("ru"), "ru");
   assert.equal(normalizeLocale("ru-RU"), "ru");

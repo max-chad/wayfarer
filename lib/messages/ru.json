@@ -1,4 +1,11 @@
 {
+  "suggest": {
+    "label": "Поиск",
+    "places": "Места",
+    "smart": "Найти «{query}»",
+    "hint": "Можно указать бюджет, район или настроение",
+    "hotel": "Отель", "restaurant": "Ресторан", "attraction": "Достопримечательность", "experience": "Впечатление"
+  },
   "nav": { "destinations": "Направления", "plan": "Запланировать поездку", "concierge": "Консьерж", "map": "Карта", "trips": "Поездки" },
   "header": { "signIn": "Войти", "searchPlaceholder": "Поиск мест, городов или любой вопрос…", "openMenu": "Открыть меню", "closeMenu": "Закрыть меню", "menu": "Меню", "switchLang": "Сменить язык" },
   "mobile": { "matcher": "Подбор направления", "tools": "Путешественнику", "saved": "Избранное", "bookings": "Мои бронирования", "leaderboard": "Лучшие авторы", "plus": "Wayfarer Plus", "forBusiness": "Для бизнеса", "howItWorks": "Как устроен Wayfarer" },

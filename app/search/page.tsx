@@ -88,7 +88,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   return (
     <div className="container-page pt-8">
       <div className="max-w-3xl">
-        <HeaderSearch large placeholder={q} />
+        <HeaderSearch key={q} large initialQuery={q} />
       </div>
 
       {parsed && (
