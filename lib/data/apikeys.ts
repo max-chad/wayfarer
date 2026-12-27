@@ -42,10 +42,12 @@ export function monthlyApiUsage(userId: number) {
   ).n;
 }
 
+export class ApiKeyLimitError extends Error {}
+
 /** Creates a key. The plaintext is returned once; only its SHA-256 hash is stored. */
 export function createApiKey(userId: number, name: string) {
   const active = (db().prepare("SELECT COUNT(*) n FROM api_keys WHERE user_id = ? AND revoked = 0").get(userId) as { n: number }).n;
-  if (active >= 5) throw new Error("You can have up to 5 active keys. Revoke one first.");
+  if (active >= 5) throw new ApiKeyLimitError("You can have up to 5 active keys. Revoke one first.");
   const key = `wf_live_${crypto.randomBytes(24).toString("hex")}`;
   const id = Number(
     db().prepare("INSERT INTO api_keys (user_id, name, prefix, key_hash) VALUES (?, ?, ?, ?)").run(userId, name.slice(0, 60) || "Untitled key", key.slice(0, 14), sha256(key)).lastInsertRowid

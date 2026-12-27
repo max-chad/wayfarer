@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fail, ok, parseJson, requireUser } from "@/lib/api";
-import { apiPlanFor, createApiKey, listApiKeys, monthlyApiUsage } from "@/lib/data/apikeys";
+import { ApiKeyLimitError, apiPlanFor, createApiKey, listApiKeys, monthlyApiUsage } from "@/lib/data/apikeys";
 
 export async function GET() {
   const auth = await requireUser();
@@ -17,6 +17,7 @@ export async function POST(req: Request) {
     const { key } = createApiKey(auth.user.id, parsed.data.name);
     return ok({ key, keys: listApiKeys(auth.user.id) }, { status: 201 });
   } catch (e) {
-    return fail((e as Error).message, 409);
+    if (e instanceof ApiKeyLimitError) return fail(e.message, 409);
+    return fail("Could not create an API key.", 500);
   }
 }
